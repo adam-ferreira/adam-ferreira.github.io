@@ -31,3 +31,6 @@ html.has-cursor .cursor.is-out { opacity: 0; }
 .cursor.has-label .cursor-ball { width: 68px; height: 68px; }
 .cursor.has-label .cursor-label { opacity: 1; transition-delay: .08s; }
 html.has-cursor, html.has-cursor * { cursor: none !important; }
+/* src/scripts/ui/warmup.js: what appears later, drawn once while the page arrives */
+.warmup { position: fixed; left: 40px; top: 90px; width: 80px; height: 80px; opacity: .012; pointer-events: none; z-index: 2; }
+.warmup .cursor { position: absolute; left: 40px; top: 40px; opacity: 1; transition: none; }

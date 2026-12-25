@@ -44,6 +44,7 @@ const fullName = `${d.identity.first_name} ${d.identity.last_name}`;
   <script>
     // All the page's scripts, in a single file: measured on 2026-09-22, 2 files on load (13.1 KB) versus 6 (14.3 KB, some
     // chained) when each component declares its own. The order is the execution order.
+    import '../scripts/ui/warmup.js';       // the page: draws once, unseen, what would freeze a frame later
     import '../components/ThemeToggle.js';  // the light / dark switch
     import '../scripts/ui/sound.js';        // the sound switch and the synthesised sounds
     import '../scripts/ui/pager.js';        // the page: the screens and their progress indicator
