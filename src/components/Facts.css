@@ -4,7 +4,7 @@
 .facts { margin-top: 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 48px clamp(32px, 4vw, 64px); border-top: 1px solid var(--line); padding-top: 64px; }
 .facts .section { margin-top: 0; padding-top: 0; border-top: 0; }
 /* large screen without stage mode: a full screen, right after the previous one, no rule line */
-@media (min-width: 1100px) and (min-height: 680px) { .facts { margin-top: 0; padding-top: 0; border-top: 0; } }
+@media (min-width: 1100px) and (min-height: 680px), (min-width: 1000px) and (min-height: 540px) and (hover: hover) and (pointer: fine) { .facts { margin-top: 0; padding-top: 0; border-top: 0; } }
 .facts .section-title-wrapper { margin-bottom: 20px; }
 .facts .section-title { font-size: clamp(48px, 5.4vw, 80px); }
 .facts .entry-header { padding-top: 0; border-top: 0; margin-bottom: 8px; }

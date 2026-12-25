@@ -1,4 +1,4 @@
-// "Stage" mode (computer with a mouse, window at least 1100 x 680): the page no longer scrolls. Each screen (.slide) is
+// "Stage" mode (computer with a mouse, window at least 1000 x 540): the page no longer scrolls. Each screen (.slide) is
 // a fixed scene, and moving from one to the next is done in CSS, on the GPU (transform, opacity). One gesture = one
 // screen; a screen taller than the window scrolls inside first, one that tells a story (story.js) goes through it
 // first. The html.stage class is set from the <head>
@@ -17,6 +17,13 @@ const cssMs = (name, fallback) => {
 };
 const DURATION = reduced ? 0 : cssMs('--stage-duration', 1000);
 let cur = 0, moving = false, locked = false, lastWheel = 0, lastDelta = 0, moveTimer = 0;
+let movedAt = 0, calmUntil = 0, pending = 0;   // the start of the move, when a notch counts again, the gesture kept for the end of the move
+
+const RESUME = 'cv:resume';
+/** The screen to resume on after a change of mode, once. */
+function resumeAt() {
+  try { const n = +(sessionStorage.getItem(RESUME) ?? 0); sessionStorage.removeItem(RESUME); return n || 0; } catch (e) { return 0; }
+}
 
 // keepScroll: navigation triggered by focus (Tab key) — leave the screen's inner scroll alone, the browser has just set
 // it to show the focused element
@@ -24,7 +31,7 @@ function goTo(n, keepScroll) {
   n = Math.max(0, Math.min(slides.length - 1, n));
   if (n === cur) return;
   const prev = cur, back = n < prev;
-  cur = n; moving = true;
+  cur = n; moving = true; movedAt = performance.now(); pending = 0;
   window.dispatchEvent(new CustomEvent('cv:sound', { detail: { name: 'whoosh', back } }));   // sound.js, if the sound is on
   root.classList.add('is-moving');
   // 1. Without transition: screens that are not part of the move (a jump with Home, End or the indicator) go straight to
@@ -59,43 +66,59 @@ function goTo(n, keepScroll) {
     root.classList.remove('is-moving');
     // the screen that left through the top (already invisible) is parked off-screen: nothing left to draw
     slides.forEach((s, k) => { s.classList.remove('is-leaving'); if (k < cur) s.classList.add('is-parked'); });
+    if (pending) { const dir = pending; pending = 0; advance(dir); }
   }, DURATION + 30);
 }
 
+/** One gesture: the next achievement of the story, or the next screen. */
+function advance(dir) {
+  if (!story.step(slides[cur], dir)) goTo(cur + dir);
+  locked = true; calmUntil = performance.now() + 320;
+}
+/** A gesture made while the screens move is not lost if it comes in the second half: it plays when they have arrived. */
+const keep = (dir) => { if (performance.now() - movedAt > DURATION * 0.55) pending = dir; };
+/** A wheel with notches (a mouse), as opposed to the stream of a trackpad: whole steps of 120, or lines (Firefox). */
+const isNotch = (e) => e.deltaMode === 1 || (Math.abs(e.deltaY) >= 50 && !!e.wheelDeltaY && e.wheelDeltaY % 120 === 0);
+
 if (stage && slides.length) {
   setNavigator(goTo);   // a click on a tick of the indicator moves the stage instead of scrolling
-  // initial state, without animation
+  // initial state, without animation: the home screen, or the one on display when a resize changed the mode (below)
   root.classList.add('stage-init');
+  cur = Math.min(resumeAt(), slides.length - 1);
   slides.forEach((s, k) => {
-    s.classList.toggle('is-current', k === 0); s.classList.toggle('is-active', k === 0);
-    s.classList.toggle('is-after', k > 0); s.setAttribute('tabindex', '-1');
+    s.classList.toggle('is-current', k === cur); s.classList.toggle('is-active', k === cur);
+    s.classList.toggle('is-before', k < cur); s.classList.toggle('is-parked', k < cur); s.classList.toggle('is-after', k > cur); s.setAttribute('tabindex', '-1');
   });
-  root.dataset.slide = '0';
+  root.dataset.slide = String(cur);
+  if (cur) { document.body.classList.add('name-away', 'is-scrolled'); bar?.classList.add('is-scrolled'); setCurrent(cur); }
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('stage-init')));
+  // (the home screen never does: its glow alone overflows, and a notch of the wheel must not be spent on it)
+  const scrolls = (s) => !s.classList.contains('header');
   // a screen taller than the window scrolls: it joins the Tab order, so the keyboard can reach and scroll it
   // (measured with the blocks at rest: a block waiting for its entrance sits lower and would inflate the height)
   const tabbable = () => {
     root.classList.add('is-measuring');
-    slides.forEach((s) => s.setAttribute('tabindex', s.scrollHeight > s.clientHeight + 2 ? '0' : '-1'));
+    slides.forEach((s) => s.setAttribute('tabindex', scrolls(s) && s.scrollHeight > s.clientHeight + 2 ? '0' : '-1'));
     root.classList.remove('is-measuring');
   };
   tabbable();
   window.addEventListener('resize', tabbable);
 
-  const canScroll = (s, dir) => (dir > 0 ? s.scrollTop + s.clientHeight < s.scrollHeight - 2 : s.scrollTop > 2);
+  const canScroll = (s, dir) => scrolls(s) && (dir > 0 ? s.scrollTop + s.clientHeight < s.scrollHeight - 2 : s.scrollTop > 2);
   window.addEventListener('wheel', (e) => {
     if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;   // pinch zoom, horizontal gesture: let the browser handle it
     const d = e.deltaY, dir = d > 0 ? 1 : -1, now = performance.now();
     const fresh = now - lastWheel > 180 || Math.abs(d) > Math.abs(lastDelta) * 1.5 + 6;   // a new gesture, not the momentum of the previous one
     lastWheel = now; lastDelta = d;
-    const s = slides[cur];
-    if (!moving && !story.canStep(s, dir) && canScroll(s, dir)) { locked = true; return; }   // the screen scrolls inside first
+    const s = slides[cur], notch = isNotch(e);
+    if (!moving && !story.canStep(s, dir) && canScroll(s, dir)) { locked = true; calmUntil = now + 320; return; }   // the screen scrolls inside first
     e.preventDefault();
-    if (moving || Math.abs(d) < 3) return;
-    if (locked && !fresh) return;
-    locked = false;
-    if (story.step(s, dir)) { locked = true; return; }   // the next achievement; the gesture's momentum is ignored
-    goTo(cur + dir);
+    if (Math.abs(d) < 3) return;
+    if (moving) { if (notch) keep(dir); return; }
+    // a mouse: a flick of several notches is one gesture, but turning the wheel steadily goes on, screen after screen.
+    // a trackpad: the momentum of the gesture is ignored until a new one starts
+    if (notch ? now < calmUntil : locked && !fresh) return;
+    advance(dir);
   }, { passive: false });
   window.addEventListener('keydown', (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -109,7 +132,7 @@ if (stage && slides.length) {
     else if (k === 'End') { e.preventDefault(); return goTo(slides.length - 1); }
     if (!dir) return;
     e.preventDefault();
-    if (moving) return;
+    if (moving) { if (!e.repeat) keep(dir); return; }
     const s = slides[cur];
     if (story.step(s, dir)) return;
     if (canScroll(s, dir)) s.scrollBy({ top: dir * s.clientHeight * 0.8, behavior: reduced ? 'auto' : 'smooth' });
@@ -123,6 +146,22 @@ if (stage && slides.length) {
     const i = s ? slides.indexOf(s) : -1;
     if (i >= 0 && i !== cur) goTo(i, true);
   });
-  // switching to a narrow window (or back) changes mode: reload cleanly
-  window.matchMedia(STAGE).addEventListener('change', () => location.reload());
+}
+
+// a window made too small for the stage (or large enough again) changes mode: once the resize has settled, the page
+// reloads on the same screen. Dragging the edge back and forth reloads nothing.
+let modeTimer = 0;
+window.matchMedia(STAGE).addEventListener('change', () => {
+  clearTimeout(modeTimer);
+  modeTimer = setTimeout(() => {
+    if (matches(STAGE) === stage || !slides.length) return;
+    const at = stage ? cur : Math.max(0, slides.findIndex((s) => s.getBoundingClientRect().bottom > window.innerHeight * 0.4));
+    try { sessionStorage.setItem(RESUME, String(at)); } catch (e) { /* private window: back to the home screen */ }
+    history.scrollRestoration = 'manual';   // the browser would put the page back at the top, over the screen resumed below
+    location.reload();
+  }, 350);
+});
+if (!stage) {
+  const at = resumeAt();
+  if (at) window.addEventListener('load', () => { slides[at]?.scrollIntoView({ block: 'start' }); setTimeout(() => { history.scrollRestoration = 'auto'; }, 1000); }, { once: true });
 }
