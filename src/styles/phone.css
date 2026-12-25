@@ -6,7 +6,7 @@
    its achievements (the cards) · Accor, the same two · Hexaly · JMD · education, languages, interests · contact.
    Every view fits a 393 × 659 screen (tests/mobile.spec.ts measures them): spacing and the posters shrink, nothing is
    cut. Under 620 px of height (iPhone SE, a browser with its bars open) the content would no longer fit a screen, so
-   the page keeps its normal flow, exactly as before. Stage mode cannot occur at this width (it needs 1100 px).
+   the page keeps its normal flow, exactly as before. Stage mode cannot occur at this width (it needs 1000 px).
    Imported after the components' stylesheets (src/styles/index.css): these rules override theirs.
    ============================================================ */
 @media (max-width: 700px) and (min-height: 620px) and (pointer: coarse) {

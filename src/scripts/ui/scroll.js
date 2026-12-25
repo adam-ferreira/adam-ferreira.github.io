@@ -2,7 +2,7 @@
 // tells the 3D the page is moving, the giant titles revealed when their section arrives, the name that moves into the
 // top bar, the progress indicator following the screen at the top, and smooth scrolling on a large screen with a mouse.
 import { slides, bar, setCurrent } from './pager.js';
-import { DESKTOP, REDUCED_MOTION, matches } from '../media.js';
+import { DESKTOP, PANELS, REDUCED_MOTION, matches } from '../media.js';
 
 const root = document.documentElement;
 const reduced = matches(REDUCED_MOTION);
@@ -43,7 +43,7 @@ if (!root.classList.contains('stage')) {
     }, { rootMargin: '-10% 0px -35% 0px' });
     slides.forEach((p) => panelIO.observe(p));
     // below the large-screen layout (a screen at a time), each block settles in when it enters the window
-    if (!matches('(min-width: 1100px) and (min-height: 680px)') && !reduced) {
+    if (!matches(PANELS) && !reduced) {
       const blockIO = new IntersectionObserver((entries) => {
         entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('is-in'); blockIO.unobserve(en.target); } });
       }, { rootMargin: '0px 0px -8% 0px' });

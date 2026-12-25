@@ -1,7 +1,7 @@
 /* One experience: header (number, title, date), the intro in one sentence, the achievements, the stack. After Facts.css: its base rules must come after the large-screen ones. */
 
 /* experiences: on a large screen, the header stays pinned on the left while the achievements are read on the right */
-@media (min-width: 1100px) {
+@media (min-width: 1100px), (min-width: 1000px) and (min-height: 540px) and (hover: hover) and (pointer: fine) {
   .job { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-areas: "side main" "stack main"; grid-template-rows: auto auto; column-gap: clamp(40px, 5vw, 96px); align-items: start; }
   .job-side { grid-area: side; } .job-main { grid-area: main; } .job > .stack { grid-area: stack; margin-top: 26px; }
   .job-side .entry-header { padding-top: 0; border-top: 0; margin-bottom: 18px; }
@@ -26,13 +26,13 @@
 .job-poster { display: block; width: 100%; height: auto; transition: opacity .6s ease; }
 .job-stage .hero3d { inset: -18%; width: 136%; height: 136%; }   /* same framing as the still image */
 html.stage .job-stage { display: none; }   /* stage mode: the overlay's phones play in the middle column */
-@media (max-width: 1099px) { .job > .spotlight { margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--line); } }
+@media (max-width: 1099px) { :where(html:not(.stage)) .job > .spotlight { margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--line); } }
 @media (max-width: 560px) { .job > .spotlight { margin-top: 40px; padding-top: 24px; } }
 
 .job { margin-bottom: 128px; }
 .job:last-child { margin-bottom: 8px; }
 /* large screen without stage mode (landscape tablet): one screen per experience, edge to edge */
-@media (min-width: 1100px) and (min-height: 680px) { .job, .job:last-child { margin-bottom: 0; } }
+@media (min-width: 1100px) and (min-height: 680px), (min-width: 1000px) and (min-height: 540px) and (hover: hover) and (pointer: fine) { .job, .job:last-child { margin-bottom: 0; } }
 .job-intro { max-width: 60ch; font-size: 18px; }
 
 /* the achievements: a list everywhere, a story told one at a time in stage mode (below) */
@@ -144,5 +144,32 @@ html.stage:not(.story-learned) .story[data-at="first"] .story-cue-scroll, .story
   html.stage .job-demo .story-num { font-size: clamp(72px, 5.8vw, 100px); }
   html.stage .job-demo .story-title { font-size: clamp(21px, 1.8vw, 28px); margin-bottom: 8px; }
   html.stage .job-demo .story-text { font-size: 15px; line-height: 1.5; }
+}
+@media (max-width: 1199px) {   /* a narrow column: justified, its words drift apart */
+  html.stage .job-demo .job-intro, html.stage .job-demo .story-text, html.stage .job-demo > .stack { text-align: left; }
+}
+@media (max-height: 679px) {   /* a low window (1366 x 768, or 1080p at 150 %): the same screen, tighter */
+  html.stage .job-demo { column-gap: 36px; }
+  html.stage .job-demo > .spotlight { display: grid; grid-template-columns: auto 1fr; column-gap: 22px; align-items: center; margin-bottom: 8px; }
+  html.stage .job-demo .spotlight-title { display: contents; }
+  html.stage .job-demo .spotlight-name { grid-row: 1 / span 2; font-size: 56px; }
+  html.stage .job-demo .mark-betclic { height: 44px; }
+  html.stage .job-demo .mark-accor { height: 58px; }
+  html.stage .job-demo .spotlight-role { margin: 0; align-self: end; font-size: 16px; }
+  html.stage .job-demo .spotlight-when { margin: 0; align-self: start; font-size: 13.5px; }
+  html.stage .job-demo .job-main, html.stage .job-demo > .stack { margin-top: 14px; }
+  html.stage .job-demo .story-rail { margin-bottom: 14px; }
+  html.stage .job-demo .story-num { font-size: 72px; }
+  html.stage .job-demo .story-title { font-size: 21px; margin-bottom: 6px; }
+  html.stage .job-demo .story-cue { margin-top: 12px; }
+  html.stage .job-demo > .stack { font-size: 13.5px; line-height: 1.5; }
+  html.stage .job-short::after { font-size: 56vh; }
+}
+@media (max-height: 679px) and (max-width: 1199px) {
+  html.stage .job-demo .spotlight-when, html.stage .job-demo .job-side .job-intro, html.stage .job-demo > .stack { font-size: 13px; line-height: 1.45; }
+  html.stage .job-demo .story-text { font-size: 14px; line-height: 1.45; }
+  html.stage .job-demo .story-title { font-size: 19px; }
+  html.stage .job-demo .job-main, html.stage .job-demo > .stack { margin-top: 10px; }
+  html.stage .job-short::after { font-size: 40vh; }
 }
 @media (prefers-reduced-motion: reduce) { html.stage .job-demo .story-step { transition: none; } }
