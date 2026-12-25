@@ -6,16 +6,34 @@ import { CUBEMAP } from './env.js';
 export const desktop = () => matches(DESKTOP);
 export const reduced = () => matches(REDUCED_MOTION);
 
-/** Can the browser draw WebGL? Tested once per page, with a context let go at once: creating one is costly on an iPhone
- *  (~40 ms, measured on the first touch), and every 3D script asks. */
-let webgl = null;
+/** Can the browser draw WebGL 2 (the only one Three.js speaks)? Tested once per page, with a context let go at once:
+ *  creating one is costly on an iPhone (~40 ms, measured on the first touch), and every 3D script asks. A software
+ *  renderer counts (no failIfMajorPerformanceCaveat): the scenes then draw fewer pixels, see softwareGL. */
+let webgl = null, software = false;
 export function webglOk() {
   if (webgl === null) try {
-    const c = document.createElement('canvas'), gl = c.getContext('webgl2') || c.getContext('webgl');
-    webgl = !!(window.WebGLRenderingContext && gl);
+    const gl = document.createElement('canvas').getContext('webgl2');
+    webgl = !!gl;
+    if (gl) {
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+    }
     gl?.getExtension('WEBGL_lose_context')?.loseContext();
   } catch (e) { webgl = false; }
   return webgl;
+}
+/** Is WebGL drawn by the processor (no usable graphics card: virtual machine, remote desktop, blocked driver)? */
+export const softwareGL = () => webglOk() && software;
+
+/** A renderer, whatever the machine accepts: as asked, then without its preferences, then without antialiasing. Null when
+ *  the browser refuses them all: the caller falls back to the CSS version of its object. */
+export function createRenderer(THREE, options) {
+  if (!webglOk()) return null;
+  const wanted = softwareGL() ? { ...options, antialias: false } : options;
+  for (const o of [wanted, { ...wanted, powerPreference: 'default' }, { ...wanted, powerPreference: 'default', antialias: false }]) {
+    try { const r = new THREE.WebGLRenderer(o); r.outputColorSpace = THREE.SRGBColorSpace; return r; } catch (e) { /* the next, more modest one */ }
+  }
+  return null;
 }
 
 /** The site's accent colour (--accent in the stylesheet): the page, the phones, the AF logo and the cursor share it. */
@@ -101,8 +119,43 @@ export function watchVisible(el) {
 /** A frame is worth drawing: the page is not moving (a move gets every frame it can), and 60 per second is enough, even
  *  on a 120 Hz screen. An object being dragged keeps drawing: it follows the hand. */
 export const FRAME_MS = 15;
+const SOFT_FRAME_MS = 32;   // drawn by the processor: 30 per second at rest, the page keeps the rest of its time
 export const shouldRender = (now, lastDraw, grabbed = false) =>
-  (grabbed || !document.documentElement.classList.contains('is-moving')) && now - lastDraw >= FRAME_MS;
+  (grabbed || !document.documentElement.classList.contains('is-moving')) && now - lastDraw >= (software && !grabbed ? SOFT_FRAME_MS : FRAME_MS);
+
+/** Adaptive resolution: feed it the time of every frame, it lowers the pixel ratio while frames come late and tries a
+ *  sharper one again after a long smooth stretch (waiting twice as long after each failed try, so it never flickers
+ *  between two). If drawing fewer pixels changes nothing (a browser capped at 30 fps to save the battery), it gives the
+ *  resolution back and stops. `ratio()`: what to give setPixelRatio; `onChange`: resize and draw at once. */
+export function adaptiveRatio(best, onChange) {
+  const FLOOR = 0.6, STEP = 0.72;
+  let scale = softwareGL() ? 0.5 : 1, samples = [], since = 0, smooth = 0, wait = 3000, triedAt = -1e9, locked = false;
+  let before = null;   // the frame time and the scale before a run of drops
+  const ratio = () => Math.max(Math.min(FLOOR, best()), best() * scale);
+  const set = (s) => { scale = s; samples = []; since = 0; smooth = 0; onChange(); };
+  return {
+    ratio,
+    frame(dt) {
+      if (locked || dt > 700) return;   // a tab coming back, not a slow frame
+      samples.push(dt); since += dt;
+      if (samples.length < 24 && since < 600) return;
+      const med = samples.sort((a, b) => a - b)[Math.floor(samples.length * 0.75)], span = since;   // the slower quarter: every other frame may cost nothing
+      samples = []; since = 0;
+      if (med > 21) {
+        if (performance.now() - triedAt < 6000) wait = Math.min(wait * 2, 60000);
+        const floor = ratio() <= FLOOR;
+        if (before && (floor || before.drops >= 3) && med > before.med * 0.9) { locked = true; return set(before.scale); }
+        if (floor) return;
+        before ??= { med, scale, drops: 0 }; before.drops++;
+        return set(Math.max(FLOOR / best(), scale * (med > 40 ? STEP * STEP : STEP)));
+      }
+      before = null;
+      if (scale >= 1 || med > 17.5) { smooth = 0; return; }
+      smooth += span;
+      if (smooth >= wait) { triedAt = performance.now(); set(Math.min(1, scale / STEP)); }
+    },
+  };
+}
 
 /** Grab an object, drag it, throw it. `accept` filters the pointer (button, state), `onGrab` and `onDrag` do the work,
  *  `cls` marks the element while it is held, and past `clickSlop` pixels the gesture is a throw, not a click.
@@ -186,10 +239,12 @@ export function withShine(material, shine) {
   return material;
 }
 
-/** If the browser takes the GPU away from the page (tab put to sleep on a phone, driver restart), the canvas would
- *  stay blank. We then fall back to the non-3D version (fallback); the loop stops as soon as lost() is true. */
-export function watchContextLoss(canvas, fallback) {
+/** If the browser takes the GPU away from the page (tab put to sleep, driver restart), the canvas would stay blank: the
+ *  flat version comes back at once (onLost). Three.js asks for the context back; when it returns, `onRestored` draws and
+ *  shows the scene again. The loops keep turning meanwhile, without drawing (lost()). */
+export function watchContextLoss(canvas, onLost, onRestored) {
   let lost = false;
-  canvas.addEventListener('webglcontextlost', () => { lost = true; fallback(); }, { once: true });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; onLost(); });
+  canvas.addEventListener('webglcontextrestored', () => { lost = false; setTimeout(() => { if (!lost) onRestored?.(); }, 0); });   // after Three.js has set its state up again
   return () => lost;
 }

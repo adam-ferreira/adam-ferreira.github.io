@@ -3,14 +3,18 @@
 // page. It sways gently and follows the mouse a little; now and then it makes the same hint gesture as the marks (tilt +
 // shine), last in the series. You can grab it and throw it, it keeps going on its momentum.
 // Under "reduce motion": a static render, but it can still be moved by hand.
-import { accent, desktop, reduced, webglOk, onDprChange, bootLazily, afterHero, whenLoaded, whenScrolled, withShine, watchContextLoss, loadEnv, accentMaterial, setPixelRatio, norm, watchVisible, shouldRender, makeGrabbable, Hint } from './common.js';
+import { accent, desktop, reduced, webglOk, createRenderer, onDprChange, bootLazily, afterHero, whenLoaded, whenScrolled, withShine, watchContextLoss, loadEnv, accentMaterial, setPixelRatio, norm, watchVisible, shouldRender, makeGrabbable, Hint } from './common.js';
 import LOGO_GLB from '../../assets/logo.glb?url';
 const canvas = document.querySelector('.brand canvas.logo3d');
 const ORDER = 3;   // in the series of hint gestures: after LinkedIn, Betclic and Accor
 
+/** No WebGL: the image, given a thickness in CSS 3D (extrude.js). */
+const flat = async () => (await import('./extrude.js')).extrude(document.querySelector('.brand-img'), { depth: 9, layers: 6, order: ORDER, wrap: true, grab: canvas });
+
 let started = false;
 async function go() {
   if (started) return; started = true;
+  if (!webglOk()) return flat();
   const THREE = await import('./three-lite.js'), { GLTFLoader } = THREE;   // trimmed Three.js, model loader included
   const env = loadEnv(THREE);
   new GLTFLoader().load(LOGO_GLB, (gltf) => {
@@ -32,9 +36,10 @@ async function go() {
 }
 
 async function mount(THREE, logo, shine) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
-  const lost = watchContextLoss(canvas, () => canvas.classList.remove('is-ready'));   // GPU lost: the image logo comes back
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const renderer = createRenderer(THREE, { canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
+  if (!renderer) return flat();
+  // GPU lost: the image logo comes back, until the context does
+  const lost = watchContextLoss(canvas, () => canvas.classList.remove('is-ready'), () => { renderer.render(scene, camera); canvas.classList.add('is-ready'); });
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   camera.position.set(0, 0, 10); camera.lookAt(0, 0, 0);
@@ -83,9 +88,8 @@ async function mount(THREE, logo, shine) {
   // by at least 0.004 rad (~¼ pixel at the edge), or during the hint gesture (the shine moves even when the pose barely does).
   let lastDraw = 0, drawnX = NaN, drawnY = NaN;
   (function loop(now) {
-    if (lost()) return;
     requestAnimationFrame(loop);
-    if (!visible() || document.hidden) { paused = true; return; }
+    if (lost() || !visible() || document.hidden) { paused = true; return; }
     if (!shouldRender(now, lastDraw)) return;   // frozen while the page moves, 60 fps at most
     if (!document.body.classList.contains('is-scrolled')) { shown = false; return; }   // hidden on the hero: it only appears once the visitor has left it
     if (!shown) { shown = true; hint.stop(0); hint.next = performance.now() + 1200; }   // when it appears, a quick hint gesture shows that it is 3D
@@ -115,4 +119,4 @@ async function mount(THREE, logo, shine) {
 }
 
 // on a phone, only once the visitor has left the hero: the logo only shows from there
-whenLoaded(() => { if (canvas && webglOk()) bootLazily(() => afterHero(() => (desktop() ? go() : whenScrolled(go))), 1500, 300); });
+whenLoaded(() => { if (canvas) bootLazily(() => afterHero(() => (desktop() ? go() : whenScrolled(go))), 1500, 300); });
