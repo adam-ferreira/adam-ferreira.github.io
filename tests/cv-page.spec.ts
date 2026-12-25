@@ -99,7 +99,7 @@ test('top bar at 1000 px: the contact line still fits before the Lab and CV link
   test.skip(info.project.name !== 'desktop', 'mouse, window 1000 px wide');
   await page.setViewportSize({ width: 1000, height: 760 });
   await page.goto('/');
-  await page.evaluate(() => window.scrollTo(0, 1200));   // the contact line shows once the name has left the screen
+  await page.keyboard.press('End');   // the contact line shows once the name has left the screen
   await expect(page.locator('body')).toHaveClass(/name-away/);
   const status = page.locator('.frame-status');
   await expect(status).toBeVisible();

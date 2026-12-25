@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { content, withoutNote, settle } from './helpers';
 
-// Stage mode: a desktop with a mouse, window at least 1100 × 680.
+// Stage mode: a desktop with a mouse, window at least 1000 × 540.
 test.beforeEach(async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'stage mode: desktop only');
   await page.goto('/');
@@ -165,16 +165,20 @@ test('"Skip to content": first Tab stop, visible, leads to the first experience'
   expect(await current(page)).toBe('1');
 });
 
-test('lost graphics context: the mark falls back to its image', async ({ page }) => {
+test('lost graphics context: the mark falls back to its image, then takes its volume back', async ({ page }) => {
   const mark = page.locator('.mark-linkedin');
   await expect(mark).toHaveClass(/is-3d/, { timeout: 15_000 });
   await page.evaluate(() => {
     const c = document.querySelector('.mark-linkedin canvas') as HTMLCanvasElement;
     const gl = (c.getContext('webgl2') || c.getContext('webgl')) as WebGLRenderingContext;
-    gl.getExtension('WEBGL_lose_context')!.loseContext();
+    const ext = gl.getExtension('WEBGL_lose_context')!;
+    (window as any).__restore = () => ext.restoreContext();
+    ext.loseContext();
   });
   await expect(mark).not.toHaveClass(/is-3d/);
-  await expect(mark.locator('img.theme-light')).toHaveCSS('opacity', '1');
+  await expect(mark.locator('img.theme-light').first()).toHaveCSS('opacity', '1');
+  await page.evaluate(() => (window as any).__restore());
+  await expect(mark).toHaveClass(/is-3d/);
 });
 
 test('the indicator: one tick per screen, the current one marked, a click goes there', async ({ page }) => {

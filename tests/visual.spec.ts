@@ -10,7 +10,8 @@ import { PAGES, settle } from './helpers';
 const linuxRefs = existsSync(new URL('./visual.spec.ts-snapshots/scene-light-0-desktop-linux.png', import.meta.url));
 test.skip(!!process.env.CI && !process.env.VISUAL_IN_CI && !linuxRefs, 'no Linux baselines yet');
 
-// The 3D is always moving: it is switched off (no WebGL ⇒ logos stay as images); it is tested elsewhere.
+// The 3D is always moving: it is switched off (no WebGL), and what replaces it, in CSS, is hidden by still(); both are
+// tested elsewhere (stage.spec.ts, anywhere.spec.ts).
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext;
@@ -22,7 +23,7 @@ const opts = { animations: 'disabled' as const, maxDiffPixels: 100 };
 // Without CSS transitions or animations: the final layout state is compared. (With them, text sitting on a sub-pixel —
 // the Betclic screen is centred at y = 167.27 px — was drawn half a pixel higher or lower depending on when the browser
 // finished its animations: 1 % of pixels "different" without any real change.)
-const still = (page: Page) => page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' });
+const still = (page: Page) => page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; } .phones-css, .extruded-side, .footer-pills { display: none !important; } .is-extruded { transform: none !important; }' });
 const goToSlide = async (page: Page, k: number) => {
   await page.evaluate((i) => (document.querySelectorAll('.pager-tick')[i] as HTMLElement).click(), k);
   await settle(page);
