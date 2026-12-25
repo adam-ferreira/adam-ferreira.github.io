@@ -7,13 +7,20 @@
 // · You grab it on the mark itself, throw it, it spins on its momentum, then straightens up on its own.
 // · LinkedIn is a cube: the square becomes a real volume, with the "in" embossed on the front and the back,
 //   and it can be spun in every direction.
-import { desktop, reduced, webglOk, onDprChange, bootLazily, afterHero, whenLoaded, whenNear, withShine, watchContextLoss, setPixelRatio, norm, watchVisible, shouldRender, makeGrabbable, Hint } from './common.js';
+import { desktop, reduced, webglOk, createRenderer, onDprChange, bootLazily, afterHero, whenLoaded, whenNear, withShine, watchContextLoss, setPixelRatio, norm, watchVisible, shouldRender, makeGrabbable, Hint } from './common.js';
 const F = 2.6;
 const marks = [...document.querySelectorAll('.mark[data-svg]')];
 const isDark = () => document.documentElement.dataset.theme === 'dark';
 
+/** No WebGL: the flat SVG, given a thickness in CSS 3D (extrude.js). */
+async function flat(mark, order) {
+  const { extrude } = await import('./extrude.js'), { width, height } = mark.getBoundingClientRect();
+  const cube = mark.classList.contains('mark-linkedin');
+  extrude(mark, { depth: cube ? width : Math.max(4, height * 0.14), layers: cube ? 14 : 6, order });
+}
+
 async function start() {
-  if (!marks.length || !webglOk()) return;
+  if (!webglOk()) return marks.forEach(flat);
   const THREE = await import('./three-lite.js');   // trimmed Three.js, loaders included
   const loader = new THREE.SVGLoader();
   // on a phone, one mark at a time, and only once it is near the screen: each has its own WebGL context, and setting
@@ -32,9 +39,9 @@ async function setup(mark, order, THREE, loader) {
   canvas.setAttribute('aria-hidden', 'true');
   mark.appendChild(canvas);
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
-  const lost = watchContextLoss(canvas, () => mark.classList.remove('is-3d'));   // GPU lost: the mark's image comes back
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const renderer = createRenderer(THREE, { canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
+  if (!renderer) { canvas.remove(); return flat(mark, order); }
+  const lost = watchContextLoss(canvas, () => mark.classList.remove('is-3d'), () => refit());   // GPU lost: the mark's image comes back, until the context does
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 4000);
   camera.position.set(0, 0, 1500); camera.lookAt(0, 0, 0); // far in front: the extrusion never crosses the near plane
@@ -141,7 +148,7 @@ async function setup(mark, order, THREE, loader) {
     canvas.style.top = (Math.round(y * dpr) / dpr - r.top) + 'px';
   }
   // recalibrate whenever the mark changes size (late image, font loaded, window resized)
-  const refit = () => { if (fit()) { renderer.render(scene, camera); mark.classList.add('is-3d'); } };
+  const refit = () => { if (!lost() && fit()) { renderer.render(scene, camera); mark.classList.add('is-3d'); } };
   await renderer.compileAsync(scene, camera);   // shaders compiled off the main thread where the browser allows it
   if (lost()) return;
   refit();
@@ -182,9 +189,8 @@ async function setup(mark, order, THREE, loader) {
 
   if (reduced()) return;
   (function loop(now) {
-    if (lost()) return;
     requestAnimationFrame(loop);
-    if (!visible() || document.hidden) { paused = true; return; }
+    if (lost() || !visible() || document.hidden) { paused = true; return; }
     if (!shouldRender(now, lastDraw, grab.dragging)) return;   // frozen while the page moves, 60 fps at most
     const inSlide = mark.closest('.slide');
     if (inSlide && document.documentElement.classList.contains('stage') && !inSlide.classList.contains('is-current')) { paused = true; return; }   // stage mode: screen not shown
@@ -221,4 +227,4 @@ async function setup(mark, order, THREE, loader) {
   })(performance.now());
 }
 
-whenLoaded(() => { if (marks.length && webglOk()) bootLazily(() => afterHero(start, 1000), 2000, 500); });
+whenLoaded(() => { if (marks.length) bootLazily(() => afterHero(start, 1000), 2000, 500); });

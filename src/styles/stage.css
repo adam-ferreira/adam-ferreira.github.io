@@ -1,8 +1,9 @@
 /* ============================================================
-   "STAGE" MODE (computer: ≥ 1100 × 680, mouse) — html.stage, set from the <head>
+   "STAGE" MODE (computer: ≥ 1000 × 540, mouse) — html.stage, set from the <head>
    The page no longer scrolls. Each screen (.slide) is fixed under the bar; src/scripts/ui/stage.js picks the current
-   screen, and the passage is pure CSS. Going forward: the next screen rises like a curtain (a clip opening from the
-   bottom while it slides up), the current one recedes into the depth and dims under it. Going back: the curtain drops
+   screen, and the passage is pure CSS. Going forward: the next screen rises like a curtain (it slides up
+   from under the window while its content, sliding less, seems to be uncovered: two moves the GPU does alone, where the
+   clip-path used before repainted the screen at every frame), the current one recedes into the depth and dims under it. Going back: the curtain drops
    (is-leaving) and the previous screen comes forward again.
    ============================================================ */
 :root {
@@ -20,29 +21,36 @@ html.stage .slide {
   overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
   padding-left: var(--stage-gutter); padding-right: calc(var(--stage-gutter) + var(--pager-room));
   background: var(--paper);
-  transform: translate3d(0, 28vh, 0); clip-path: inset(100% 0 0 0);
-  transition: transform var(--stage-duration) var(--stage-ease), opacity var(--stage-duration) var(--stage-ease),
-              clip-path var(--stage-duration) var(--stage-ease);
+  transform: translate3d(0, 100%, 0);
+  transition: transform var(--stage-duration) var(--stage-ease), opacity var(--stage-duration) var(--stage-ease);
   will-change: transform, opacity; backface-visibility: hidden;
 }
 /* Off-screen slides are NOT hidden (visibility:hidden removed them from the accessibility tree: a screen reader only
    read the home screen). They are parked outside the window, above (is-parked) or below (is-after): nothing to draw,
    but their content stays readable and reachable by keyboard (stage.js follows the focus). */
-html.stage .slide.is-current { transform: none; clip-path: inset(0); opacity: 1; z-index: 3; }
+html.stage .slide.is-current { transform: none; opacity: 1; z-index: 3; }
 html.stage .slide:not(.is-current) { overflow-y: hidden; }   /* only the screen on display scrolls (the blocks waiting for their entrance sit lower) */
 /* before the (deferred) script has picked the current screen, the home screen is already in place: never an empty first paint */
-html.stage .header.slide:not(.is-before):not(.is-after) { transform: none; clip-path: inset(0); opacity: 1; z-index: 3; }
-html.stage .slide.is-before { transform: translate3d(0, -16vh, 0) scale(.9); clip-path: inset(0); opacity: .3; }
+html.stage .header.slide:not(.is-before):not(.is-after) { transform: none; opacity: 1; z-index: 3; }
+html.stage .slide.is-before { transform: translate3d(0, -16vh, 0) scale(.9); opacity: .3; }
 html.stage .slide.is-before.is-parked { transform: translate3d(0, -100%, 0); opacity: 0; }
-html.stage .slide.is-after { transform: translate3d(0, 28vh, 0); clip-path: inset(100% 0 0 0); }
+html.stage .slide.is-after { transform: translate3d(0, 100%, 0); }
+/* the content of a screen waiting below sits higher than its screen: 28vh under its place once the curtain is counted */
+html.stage .slide.is-after > *, html.stage .slide.is-after::after { translate: 0 calc(28vh + var(--topbar-h) - 100vh); }
+html.stage .slide > *, html.stage .slide::after { transition: translate var(--stage-duration) var(--stage-ease), opacity .6s ease, color .3s ease; }
+html.stage.js .slide > .reveal {   /* a block with its own entrance (screens.css) keeps it */
+  transition: opacity .7s var(--ease-out), transform .8s var(--ease-out), translate var(--stage-duration) var(--stage-ease);
+}
 html.stage .slide.is-leaving { z-index: 4; }
-html.stage.stage-init .slide, html.stage .slide.no-trans, html.stage .slide.is-parked { transition: none !important; }
+html.stage.stage-init .slide, html.stage .slide.no-trans, html.stage .slide.is-parked,
+html.stage.stage-init .slide > *, html.stage .slide.no-trans > *, html.stage .slide.no-trans::after { transition: none !important; }
 html.stage .slide:focus { outline: none; }
-html.is-measuring .reveal { transform: none !important; transition: none !important; }   /* stage.js measures the screens at rest */
+html.is-measuring .reveal, html.is-measuring .slide > * { transform: none !important; translate: none !important; transition: none !important; }   /* stage.js measures the screens at rest */
 
 /* layout of each screen in its scene (the experiences and the footer are already laid out by screens.css,
    whose large-screen rules always apply in stage mode) */
-html.stage .header.slide { display: grid; align-items: center; padding-top: 32px; padding-bottom: 96px; }
+html.stage .header.slide { overflow-y: hidden;   /* its halo spills over: without this, the first gesture scrolled the home screen by a few pixels */
+  display: grid; align-items: center; padding-top: 32px; padding-bottom: 96px; }
 html.stage .hero-foot { left: var(--stage-gutter); right: calc(var(--stage-gutter) + var(--pager-room)); }
 html.stage .job-short::after { right: calc(var(--stage-gutter) + var(--pager-room)); }   /* the watermark number stays inside the content area */
 html.stage .facts.slide { align-content: center; padding-top: 0; }
@@ -54,6 +62,6 @@ html.stage .slide .section-title { transform: translateY(105%); transition: tran
 html.stage .slide.is-current .section-title { transform: none; }
 @media (prefers-reduced-motion: no-preference) {
   html.stage.js .slide:not(.is-active) .reveal { transform: translateY(48px); transition-delay: 0s; }   /* waits further down, leaves at once */
-  html.stage.js .slide.is-active .reveal { transition-delay: calc(.22s + var(--d, 0) * 70ms); }       /* arrives once the curtain opens */
+  html.stage.js .slide.is-active .reveal { transition-delay: calc(.22s + var(--d, 0) * 70ms), calc(.22s + var(--d, 0) * 70ms), 0s; }       /* arrives once the curtain opens */
 }
-@media (prefers-reduced-motion: reduce) { html.stage .slide, html.stage .slide .section-title { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { html.stage .slide, html.stage .slide > *, html.stage .slide::after, html.stage .slide .section-title { transition: none !important; } }
