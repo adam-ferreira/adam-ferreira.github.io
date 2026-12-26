@@ -6,7 +6,7 @@ import { md, plain } from '../lib/text';
 import type { Cv } from '../lib/types';
 interface Props { d: Cv }
 const { d } = Astro.props;
-const langs = d.languages.map((l) => `<strong>${md(l.name)}</strong> &mdash; ${md(l.level)}`).join(' &nbsp;&middot;&nbsp; ');
+const langs = d.languages.map((l) => `<strong>${md(l.name)}</strong> &mdash; ${md(l.level)}`);
 ---
 <div class="facts slide" data-label={plain(d.sections.education)}>
   <Section id="education" title={d.sections.education} reveal>
@@ -18,7 +18,7 @@ const langs = d.languages.map((l) => `<strong>${md(l.name)}</strong> &mdash; ${m
     ))}
   </Section>
   <Section id="languages" title={d.sections.languages} reveal>
-    <p class="prose reveal" set:html={langs} />
+    {langs.map((l) => <p class="prose reveal" set:html={l} />)}
   </Section>
   <Section id="interests" title={d.sections.interests} reveal>
     {d.interests.map((i) => <p class="prose reveal" set:html={md(i)} />)}

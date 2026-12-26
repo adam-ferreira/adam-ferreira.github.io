@@ -1,13 +1,12 @@
 ---
-// Header of a dated entry — an experience or a degree: number (experiences only), title, organisation, date. Every text
+// Header of a dated entry — an experience or a degree: title, organisation, date. Every text
 // arrives raw, as written in the content files. Style: EntryHeader.css.
 import { md } from '../lib/text';
-interface Props { title: string; org?: string; date: string; num?: string }   // org: the client, after a dash
-const { title, org, date, num } = Astro.props;
+interface Props { title: string; org?: string; date: string }   // org: the client, after a dash
+const { title, org, date } = Astro.props;
 const heading = md(title) + (org ? ` &mdash; ${md(org)}` : '');
 ---
 <div class="entry-header reveal"><div class="entry-title-line">
-  {num && <span class="entry-num label">{num}</span>}
   <h3 class="entry-title" set:html={heading} />
   <span class="entry-date" set:html={md(date)} />
 </div></div>

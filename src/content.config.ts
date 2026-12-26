@@ -55,7 +55,6 @@ const cv = defineCollection({
       nav_available: text, made_with: text,   // the top bar's availability (with the contact details), the footer's signature
       pager_aria: text, home_label: text, contact_label: text,   // the progress indicator, built by src/scripts/ui/pager.js
       tab_away: text,   // the tab's title while the visitor is elsewhere
-      updated: z.string().includes('{date}', { message: 'ui.updated must contain {date} (date of the last content change)' }),
       skip_link: text,   // "skip to content" link, visible only when focused with the keyboard
       not_found: z.object({ title: text, text: text, home: text }).strict(),   // the 404 page
       // the detailed CV page (CvPage.astro) and the top bar's link to it: its visible word, its full name, the way back,

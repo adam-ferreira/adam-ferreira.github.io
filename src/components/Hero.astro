@@ -7,7 +7,6 @@ import heroPoster from '../assets/devices/hero.webp?url';   // the phones as a s
 import HeroLine from './HeroLine.astro';
 import PillLink from './PillLink.astro';
 import { md } from '../lib/text';
-import { monthYear } from '../lib/updated';
 import type { Cv } from '../lib/types';
 interface Props { d: Cv; fullName: string }
 const { d, fullName } = Astro.props;
@@ -31,7 +30,6 @@ const idn = d.identity, ui = d.ui;
     </div>
   </div>
   <div class="hero-foot">
-    <span class="label" set:html={md(ui.updated.replace('{date}', monthYear(d.lang)))} />
     <span class="label scroll-hint" set:html={md(ui.scroll_hint)} />
   </div>
 </header>

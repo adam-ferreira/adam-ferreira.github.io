@@ -60,7 +60,7 @@ html.stage .hero-stage.is-dragging { cursor: grabbing; }
 
 .hero-foot {
   position: absolute; left: var(--gutter); right: var(--gutter); bottom: 28px;
-  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  display: flex; justify-content: flex-end; align-items: center; gap: 16px;
 }
 .scroll-hint { display: inline-flex; align-items: center; gap: 8px; transition: opacity .4s ease; }
 .scroll-hint::before { content: ""; width: 1px; height: 28px; background: var(--muted); animation: hint 1.6s ease-in-out infinite; }
