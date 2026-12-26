@@ -68,7 +68,7 @@ CI (`.github/workflows/deploy.yml`, Ubuntu 24.04): type check (`astro check`) â†
 ## SEO, security, accessibility
 
 - **Head**: descriptive title, `Person` card (schema.org: name, job, email, LinkedIn), full sharing preview, languages (canonical, `hreflang`).
-- **"Updated {date}"**: the date of the last commit touching `src/content/cv/` (`src/lib/updated.ts`); CI fetches the full history to know it.
+- **Sitemap date**: the date of the last commit touching `src/content/cv/` (`src/lib/updated.ts`); CI fetches the full history to know it.
 - **Content Security Policy** (`src/lib/csp.ts`), in production, on the CV pages and on the 404: nothing comes from anywhere but the site; the only script written in the page (the one that sets `html.js`, the remembered theme and `html.stage`) is allowed by its hash, computed at build time.
 - **Keyboard**: "Skip to content" as the first Tab stop; the progress indicator comes right after the top bar; Tab to another screen brings the stage there.
 - **3D**: if the browser takes the GPU away (tab put to sleep on a phone), every object falls back to its flat version.

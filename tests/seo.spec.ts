@@ -17,7 +17,6 @@ for (const { lang, path } of PAGES) {
     expect(ld.mainEntity.knowsAbout).toContain('Appium');
     const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
     expect(csp).toContain("script-src 'self' 'sha256-");   // the only script written in the page is allowed by its hash
-    await expect(page.locator('.hero-foot .label').first()).not.toContainText('{date}');   // content date filled in
   });
 }
 
