@@ -287,7 +287,7 @@
     "not_found": {
       "title": "Page introuvable",
       "text": "Cette adresse n'existe pas, ou plus.",
-      "home": "Retour au CV"
+      "home": "Retour au site"
     },
     "cv_page": {
       "link": "CV",
