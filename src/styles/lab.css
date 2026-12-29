@@ -14,7 +14,7 @@
 }
 .lab-back:hover, .lab-back:focus-visible { color: var(--accent-ink); }
 
-.lab { max-width: 1240px; margin: 0 auto; padding: 8px var(--gutter) 120px; display: grid; gap: clamp(64px, 9vw, 128px); }
+.lab { max-width: 1240px; margin: 0 auto; padding: 40px var(--gutter) 120px; display: grid; gap: clamp(64px, 9vw, 128px); }
 .lab-head { display: grid; gap: 16px; }
 .lab-word { font-size: clamp(130px, 24vw, 300px); margin-bottom: -.1em; -webkit-text-stroke-color: var(--muted); }   /* outlined Humane, like the 404's numeral */
 .lab-heading { font-size: clamp(30px, 4.4vw, 58px); font-weight: 600; line-height: 1.04; letter-spacing: -.025em; color: var(--ink); max-width: 18ch; }
@@ -45,6 +45,6 @@
 .lab-problem { font-family: var(--mono); font-size: 13px; letter-spacing: .02em; color: var(--ink); }
 .lab-new { font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
 .lab-new[hidden] { display: none; }
-.lab-stack { margin-top: 6px; }
+.lab-stack { font-size: 14px; color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) { .lab-stage img, .lab-stage canvas { transition: none; } }
